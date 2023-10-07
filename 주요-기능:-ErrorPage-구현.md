@@ -238,7 +238,7 @@ public class GlobalExceptionHandler {
 - 토큰 갱신, 로그인 오류, 그 외 오류 등을 처리합니다.
 
 <details>
-<summary>axios.js</summary>
+<summary> axios.js </summary>
 
 ```
 import axios from 'axios';
@@ -350,7 +350,7 @@ axios.interceptors.response.use(
 
 export default axios;
 ```
-<details>
+</details>
 
 * * * 
 # 🧑‍🔧 관리자 페이지
