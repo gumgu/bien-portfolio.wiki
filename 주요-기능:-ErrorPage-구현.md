@@ -1,5 +1,6 @@
  🎓 학습 내용 정리: 
 - [[Spring] 예외 처리와 오류 페이지](https://velog.io/@bienlee/Spring-%EC%98%88%EC%99%B8-%EC%B2%98%EB%A6%AC%EC%99%80-%EC%98%A4%EB%A5%98-%ED%8E%98%EC%9D%B4%EC%A7%80)
+- [[Spring] API 예외 처리](https://velog.io/@bienlee/Spring-API-%EC%98%88%EC%99%B8-%EC%B2%98%EB%A6%AC)
 
 ## 🌐 **에러 페이지(Error Page)**
 웹 사이트에서 발생할 수 있는 다양한 예외 상황에 대비하여 에러 페이지를 구현하고, 사용자에게 적절한 에러 메시지를 표시합니다.
@@ -9,9 +10,12 @@
 - ```ErrorCode.class```: 발생 가능한 에러를 정리하는 Enum 클래스 입니다.
 - ```ErrorDTO```: 프론트엔드에 Error와 관련된 정보를 전달하기 위한 DTO 입니다.
 - ```GlobalExceptionHandler```: 컨트롤러에서 발생하는 에러들을 처리합니다. 
+- ```axios.js```: axios로 발생 가능한 오류 상황을 정리합니다.
 
 ### 🖼️ 구현 화면
-![image](https://github.com/gumgu/Spring-Vue-Board/assets/87007010/0c5b78a6-0af4-4dee-87d3-86414679f3bd)
+|로그인 오류|페이지 접근 오류|
+|---|---|
+|![image](https://github.com/gumgu/Spring-Vue-Board/assets/87007010/c3550368-29a7-40c9-b4d3-e2ce531848b5)|![image](https://github.com/gumgu/Spring-Vue-Board/assets/87007010/0c5b78a6-0af4-4dee-87d3-86414679f3bd)|
 
 #### 🔗 ErrorDTO (에러 DTO)
 - 프론트엔드에 에러와 관련된 정보를 전달하기 위한 DTO입니다.
@@ -93,6 +97,7 @@ public enum ErrorCode {
 <details>
 
 <summary>ErrorPage</summary>
+
 ```
 <template>
   <div class="error-page">
@@ -120,4 +125,238 @@ export default {
 ```
 
 </details>
-* * *
+
+#### 🔗 GlobalExceptionHandler (API 예외 처리 클래스)
+- 실제 컨트롤러에서 발생 가능한 예외를 처리하는 Global Exception Handler 입니다.
+
+<details>
+<summary>GlobalExceptionHandler</summary>
+
+```
+package com.study.global.error.handler;
+
+import com.study.global.api.dto.APIResult;
+import com.study.global.api.dto.State;
+import com.study.global.error.dto.ErrorCode;
+import com.study.global.error.dto.ErrorDTO;
+import com.study.global.error.exception.InvalidTokenException;
+import com.study.global.error.exception.LoginFailedException;
+import com.study.global.error.exception.NoSuchBoardSeqException;
+import io.jsonwebtoken.ExpiredJwtException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * Exception을 다루기 위한 클래스 입니다.
+ * - Exception 발생 시,
+ * - APIResult. state : FAILURE(0)
+ * - APIResult. result : ErrorDTO(ErrorCode, message)
+ */
+@Slf4j
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    /**
+     * 잘못된 게시글 ID로 접근하는 경우, 에러 문자를 반환합니다.
+     *
+     * @param ex(NoSuchBoardIdException)
+     * @return ErrorDTO
+     */
+    @ExceptionHandler(NoSuchBoardSeqException.class)
+    public ResponseEntity<APIResult> handleNoSuchBoardIdException(NoSuchBoardSeqException ex) {
+        log.info("handleNoSuchBoardIdException 적용");
+
+        ErrorDTO errorDTO = new ErrorDTO(ErrorCode.NO_SUCH_BOARD_ID);
+
+        APIResult apiResult = new APIResult();
+        apiResult.setState(State.FAILURE);
+        apiResult.putResult("errorDTO", errorDTO);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(apiResult);
+    }
+
+    /**
+     * 아이디, 비밀번호가 일치하지 않는경우, 로그인 오류 문자를 반환합니다.
+     */
+    @ExceptionHandler(LoginFailedException.class)
+    public ResponseEntity<APIResult> handleLoginFailedException(LoginFailedException ex) {
+        log.debug("LoginFailedException 적용");
+
+        ErrorDTO errorDTO = new ErrorDTO(ErrorCode.LOGIN_FAILED);
+
+        APIResult apiResult = new APIResult();
+        apiResult.setState(State.FAILURE);
+        apiResult.putResult("errorDTO", errorDTO);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(apiResult);
+    }
+
+    /**
+     * refresh 토큰 갱신 중 발생할 수 있는 InvalidTokenException,
+     * ExpiredJwtException 예외를 다룹니다.
+     *
+     * @param ex InvalidTokenException
+     * @return ErrorDTO
+     */
+    @ExceptionHandler({InvalidTokenException.class, ExpiredJwtException.class})
+    public ResponseEntity handleInvalidTokenException(InvalidTokenException ex) {
+        log.info("handleInvalidTokenException 적용");
+
+        ErrorDTO errorDTO = new ErrorDTO(ErrorCode.INVALID_TOKEN);
+
+        APIResult apiResult = new APIResult();
+        apiResult.setState(State.FAILURE);
+        apiResult.putResult("errorDTO", errorDTO);
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(apiResult);
+    }
+
+    /**
+     * 예상되는 exception 외, 발생할 수 있는 Exception을 대비합니다.
+     * @param ex(Exception)
+     * @return ErrorDTO
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<APIResult> handleAllException(Exception ex) {
+        log.info("handleAllException 적용");
+
+        ErrorDTO errorDTO = new ErrorDTO(ErrorCode.EXCEPTION);
+
+        APIResult apiResult = new APIResult();
+        apiResult.setState(State.FAILURE);
+        apiResult.putResult("errorDTO", errorDTO);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(apiResult);
+    }
+
+}
+```
+</details>
+
+#### 🔗 axios.js (예외 공통 처리 인터셉터)
+- axios 요청으로 서버에서 전달받은 예외 상황을 axios response interceptor를 통해 처리합니다.
+- 토큰 갱신, 로그인 오류, 그 외 오류 등을 처리합니다.
+
+<details>
+<summary>axios.js</summary>
+
+```
+import axios from 'axios';
+import store from "@/store";
+import router from "@/router";
+// axios 공통 처리를 위한 interceptors 파일입니다.
+
+const serverUrl = 'http://localhost:8080/';
+
+// 기존 요청의 설정을 임시저장하기 위한 변수
+let originalRequestConfig = null;
+
+/**
+ * Request Interceptor: 요청 전 실행되는 요청 인터셉터
+ * - 모든 요청에 Authorization 헤더로 Access token을 전송합니다.
+ */
+axios.interceptors.request.use(
+    async (config) => {
+        if (config.headers['UseRefreshToken']) {
+            const refreshToken = store.getters.refreshToken;
+            config.headers.Authorization = "Bearer " + refreshToken;
+        } else {
+            const accessToken = store.getters.accessToken;
+            config.headers.Authorization = "Bearer " + accessToken;
+
+            originalRequestConfig = config;
+            console.log('accessToken으로 한 요청', originalRequestConfig);
+
+        }
+
+        return config;
+    },
+    (error) => {
+        console.log(('interceptor request error:', error));
+        return Promise.reject(error);
+    });
+
+/**
+ * Response Interceptor: 요청 후 실행되는 응답 인터셉터
+ */
+axios.interceptors.response.use(
+    (response) => {
+        console.log("인터셉터 response:", response);
+        return response;
+    },
+    async (error) => {
+        console.log("인터셉터 error:", error)
+        console.log("error.response.data.status:", error.response.data.status)
+
+        // 토큰이 비정상적인 경우
+        if (error.response.data.status === 401 || error.response.status === 401) {
+            await store.dispatch('logout');
+            await router.push('/member/login');
+            return Promise.reject();
+        }
+
+        // access token이 만료된 경우
+        else if (error.response.data.status === 403) {
+            const refreshToken = "Bearer " + store.getters.refreshToken;
+            console.log("refreshToken", refreshToken);
+            const id = store.getters.id;
+
+            // refresh 토큰 통해 access 토큰 갱신
+            return await axios.post(
+                serverUrl + "api/refresh",
+                id,
+                {
+                    headers: {
+                        'UseRefreshToken': true,
+                        'Content-Type': 'text/plain'
+                    }
+                }
+            ).then( async (response) => {
+                console.log('refresh token 갱신 요청 후 response', response);
+                // 갱신된 accessToken 등록
+                const accessToken = response.data.result.accessToken;
+                localStorage.setItem("accessToken", accessToken);
+                store.commit('setAccessToken', accessToken);
+
+                // 기존 요청 재시행
+                const newRequestConfig = { ...originalRequestConfig };
+                console.log("기존요청", newRequestConfig);
+
+                newRequestConfig.headers.Authorization= "Bearer " + accessToken;
+
+                return Promise.resolve(await axios(newRequestConfig));
+            }).catch((error) => {
+                console.log("error", error);
+            });
+
+        }
+
+        // 로그인 오류의 경우 error 객체를 반환합니다.
+        else if (error.response.data.result.errorDTO.status === 405) {
+            return Promise.reject(error);
+        }
+
+        // 그 외 에러는 ErrorPage를 보여줍니다.
+        else {
+            console.log('그 외 error', error);
+            console.log('error 메시지', error.response.data.result.errorDTO.message);
+            router.push({
+                name: 'ErrorPage',
+                params: { errorMessage: error.response.data.result.errorDTO.message }
+            });
+        }
+    }
+);
+
+export default axios;
+```
+<details>
+
+* * * 
+
+# 🧑‍🔧 관리자 페이지
+사용자 발생 예외를 통해 발생 가능한 예외 상황에 대응 했습니다. 
+- ```ErrorCode.class```: 발생 가능한 에러를 정리하는 Enum 클래스 입니다.
+- ```ErrorDTO```: 프론트엔드에 Error와 관련된 정보를 전달하기 위한 DTO 입니다.
+- ```GlobalExceptionHandler```: 컨트롤러에서 발생하는 에러들을 처리합니다. 
+- ```axios.js```: axios로 발생 가능한 오류 상황을 정리합니다.
